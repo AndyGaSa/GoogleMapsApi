@@ -15,6 +15,7 @@ const Map = function () {
   const locations = useSelector(({ locationsArray }) => locationsArray);
   const [query, setQuery] = useState('');
   const [results, setResults] = useState([]);
+  const [status, setStatus] = useState('');
   const mapRef = useRef(null);
   const markersRef = useRef(null);
   const containerRef = useRef(null);
@@ -36,9 +37,22 @@ const Map = function () {
   useEffect(() => {
     if (!mapRef.current || !markersRef.current) return;
     markersRef.current.clearLayers();
+    // Leaflet's default popup is up to 300px wide, wider than the map on a
+    // phone, so it spilled past the right edge. Cap it to the actual map
+    // width (with padding) and keep it in view via auto-pan.
+    const mapWidth = containerRef.current ? containerRef.current.clientWidth : 320;
+    // Leaflet's maxWidth is the content width; the wrapper adds ~47px, so
+    // leave generous room on narrow maps for the wrapper + auto-pan padding.
+    const popupMaxWidth = mapWidth > 600 ? 300 : Math.max(180, mapWidth - 110);
     locations.forEach(({ geometry: { location }, formatted_address: address }) => {
       L.marker([location.lat, location.lng], { icon: pinIcon }).addTo(markersRef.current)
-        .bindPopup(address || `${location.lat}, ${location.lng}`);
+        .bindPopup(address || `${location.lat}, ${location.lng}`, {
+          maxWidth: popupMaxWidth,
+          minWidth: Math.min(200, popupMaxWidth),
+          autoPan: true,
+          autoPanPadding: [20, 20],
+          keepInView: true,
+        });
     });
     const last = locations[locations.length - 1].geometry.location;
     mapRef.current.setView([last.lat, last.lng], 13);
@@ -46,10 +60,25 @@ const Map = function () {
 
   async function onSearch(event) {
     event.preventDefault();
-    if (!query.trim()) return;
-    const url = `https://nominatim.openstreetmap.org/search?format=json&limit=5&q=${encodeURIComponent(query)}`;
-    const response = await fetch(url, { headers: { Accept: 'application/json' } });
-    setResults(await response.json());
+    if (!query.trim()) {
+      setResults([]);
+      setStatus('Type a place name to search.');
+      return;
+    }
+    setStatus('');
+    try {
+      const url = `https://nominatim.openstreetmap.org/search?format=json&limit=5&q=${encodeURIComponent(query)}`;
+      const response = await fetch(url, { headers: { Accept: 'application/json' } });
+      if (!response.ok) throw new Error(`Search failed (${response.status})`);
+      const places = await response.json();
+      setResults(Array.isArray(places) ? places : []);
+      if (!Array.isArray(places) || places.length === 0) {
+        setStatus(`No places found for "${query.trim()}".`);
+      }
+    } catch (error) {
+      setResults([]);
+      setStatus('Search failed. Check your connection and try again.');
+    }
   }
 
   function onSelectPlace(place) {
@@ -60,25 +89,28 @@ const Map = function () {
     }));
     setResults([]);
     setQuery('');
+    setStatus('');
   }
 
   return (
     <div>
-      <form onSubmit={onSearch}>
+      <form onSubmit={onSearch} style={styles.searchForm}>
         <input
           type="text"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search here and select to add markers..."
-          style={{ ...styles.searchInputStyle, marginLeft: 0, left: 'auto' }}
+          placeholder="Search place to add marker..."
+          aria-label="Search place to add marker"
+          style={styles.searchInputStyle}
         />
-        <button type="submit">Search</button>
+        <button type="submit" style={styles.searchButton}>Search</button>
       </form>
+      {status && <p role="status" style={styles.statusMessage}>{status}</p>}
       {results.length > 0 && (
-        <ul style={{ listStyle: 'none', padding: 0 }}>
+        <ul style={styles.resultsList}>
           {results.map((place) => (
             <li key={place.place_id}>
-              <button type="button" onClick={() => onSelectPlace(place)}>{place.display_name}</button>
+              <button type="button" style={styles.resultButton} onClick={() => onSelectPlace(place)}>{place.display_name}</button>
             </li>
           ))}
         </ul>

@@ -19,3 +19,15 @@ h3 {
   0.015em 0.015em #f33c7c, 0.02em 0.02em 0 #cf3c6d, 0.025em 0.025em 0 #683143, 0.03em 0.03em 0 #eb5b8b,
   0.035em 0.035em 0 #d83c70;
 }
+
+/* Leaflet popup: never wider than the viewport, long addresses wrap
+   instead of spilling past the right edge on mobile. */
+.leaflet-popup-content-wrapper {
+  box-sizing: border-box;
+  max-width: calc(100vw - 40px);
+}
+.leaflet-popup-content {
+  box-sizing: border-box;
+  overflow-wrap: anywhere;
+  line-height: 1.4;
+}
