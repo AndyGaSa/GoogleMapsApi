@@ -6,6 +6,9 @@ import 'leaflet/dist/leaflet.css';
 import styles from './Map.styles';
 import { addLocation } from '../redux/actions/actionCreator';
 
+const pinIcon = L.divIcon({ className: '', html: '<div style="width:22px;height:22px;border-radius:50% 50% 50% 0;background:#d81b60;border:2px solid #fff;transform:rotate(-45deg);box-shadow:0 1px 4px rgba(0,0,0,.4)"></div>', iconSize: [22, 22], iconAnchor: [11, 22] });
+
+
 // Leaflet + OpenStreetMap + Nominatim search: no Google API key needed.
 const Map = function () {
   const dispatch = useDispatch();
@@ -34,7 +37,7 @@ const Map = function () {
     if (!mapRef.current || !markersRef.current) return;
     markersRef.current.clearLayers();
     locations.forEach(({ geometry: { location }, formatted_address: address }) => {
-      L.marker([location.lat, location.lng]).addTo(markersRef.current)
+      L.marker([location.lat, location.lng], { icon: pinIcon }).addTo(markersRef.current)
         .bindPopup(address || `${location.lat}, ${location.lng}`);
     });
     const last = locations[locations.length - 1].geometry.location;
